@@ -743,6 +743,9 @@ const toBlob=c=>new Promise(r=>c.toBlob(r,'image/png'));
 async function saveBlob(fn,blob){
   let dl=null;try{dl=window.claude&&await window.claude.use('downloads')}catch(e){}
   if(dl){try{await dl.save({filename:fn,data:blob});return true}catch(e){if(e&&e.code==='declined')return false;throw e}}
+  try{const file=new File([blob],fn,{type:blob.type||'application/octet-stream'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:fn});return true}}
+  catch(e){if(e&&e.name==='AbortError')return false}
   const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fn;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true}
 const exportOutfit=(a,n)=>withBusy('Đang tạo ảnh…',()=>exportOutfit0(a,n));
 async function exportOutfit0(a,name){
@@ -1305,11 +1308,10 @@ async function removeSamples(){
   purgeItems(ids);renderAll();toast('Đã xoá đồ mẫu')}
 
 /* ---------- backup ---------- */
-$('#bk-out').onclick=async()=>{
-  let dl=null;try{dl=window.claude&&await window.claude.use('downloads')}catch(e){}
-  if(!dl){toast('Chế độ xem này không cho tải file');return}
-  try{await dl.save({filename:'tu-do-sao-luu.json',data:JSON.stringify({v:2,items:state.items,outfits:state.outfits,trip:state.trip,custom:state.custom,settings:state.settings})});toast('Đã lưu file sao lưu')}
-  catch(e){if(!e||e.code!=='declined')toast('Chưa lưu được file sao lưu')}};
+$('#bk-out').onclick=()=>withBusy('Đang tạo file sao lưu…',async()=>{
+  try{const blob=new Blob([JSON.stringify({v:2,items:state.items,outfits:state.outfits,trip:state.trip,custom:state.custom,settings:state.settings})],{type:'application/json'});
+    if(await saveBlob('tu-do-sao-luu.json',blob))toast('Đã tạo file sao lưu. Chọn "Lưu vào Tệp" nếu máy hỏi')}
+  catch(e){if(!e||e.code!=='declined')toast('Chưa lưu được file sao lưu')}});
 $('#bk-in').onclick=()=>$('#file-json').click();
 $('#file-json').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
